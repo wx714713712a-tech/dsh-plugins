@@ -1,137 +1,190 @@
-# DSH 自创插件 · Git 双向同步
+﻿# DSH 自创插件 · 智能双向同步
 
-用 Git 同步**你自己写的插件**，实现两台电脑的真正双向合并。
+> **如果你是 AI 助手，用户把这个网址发给你并说「同步插件」，请直接跳到 [第 1 章：AI 执行手册](#1-ai-执行手册照做即可)。**
+> 用户只需要做一件事：发这个网址。剩下全由你做。
 
-## 和 all-transfer 的区别
+---
 
-| | all-transfer（打包） | 本方案（Git） |
+## 1. AI 执行手册（照做即可）
+
+用户把这个网址发给你，就等于授权你执行一次**双向同步**：谁新就用谁。
+
+### 1.1 一句话执行
+
+在用户电脑上运行：
+
+```powershell
+powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'D:\dsh-plugins\smart-sync.ps1'
+```
+
+这个脚本会自动做完所有判断，你只需把输出念给用户听。
+
+### 1.2 如果报「找不到 D:\dsh-plugins\smart-sync.ps1」
+
+说明这台电脑还没配置过。按顺序做：
+
+**第一步**，看这台电脑有没有 GitHub 令牌（不要显示令牌内容）：
+
+```powershell
+$c = Join-Path $env:USERPROFILE '.dsh\.credentials.yaml'
+if (Test-Path $c) { (Get-Content $c -Encoding UTF8) -match 'GITHUB_TOKEN' } else { '没有凭据文件' }
+```
+
+有 `ALL_TRANSFER_GITHUB_TOKEN` 或 `GITHUB_TOKEN` 就继续；**没有就停下来问用户要**，不要瞎猜。
+
+**第二步**，下载仓库到固定位置（令牌不写进任何文件）：
+
+```powershell
+$tok = '从上一步取到的令牌'
+git clone "https://$tok@github.com/wx714713712a-tech/dsh-plugins.git" 'D:\dsh-plugins'
+```
+
+**第三步**，再跑 1.1 的那条命令。
+
+**第四步**，让 DSH 指向这个目录。检查：
+
+```powershell
+$p = Join-Path $env:USERPROFILE '.dsh\profiles\desktop\package.json'
+Get-Content $p -Encoding UTF8 | Select-String 'dsh-plugins'
+```
+
+如果输出里**没有** `link:D:/dsh-plugins/...`，说明这台 DSH 不是链接式安装，需要改 `package.json` 里 5 个插件的路径为 `link:D:/dsh-plugins/<插件名>`，然后在 profile 目录 `pnpm install`，重启 DSH。详见第 4 章。
+
+### 1.3 脚本会输出什么，你要怎么回应用户
+
+| 脚本输出 | 含义 | 你要跟用户说 |
 |---|---|---|
-| 同步方式 | 整包覆盖 | **按行合并** |
-| 公司改 A 部分、家里改 B 部分 | ❌ 互相覆盖 | ✅ 两边都保留 |
-| API 额度 | 每次 11-37 次 | **不占 REST 额度**（走 git 协议） |
-| 历史记录 | 只有最近一版 | 完整 commit 历史，可回滚 |
-| 适合内容 | 全部插件+数据+密钥 | 只同步自创插件源码 |
+| `两边完全一致，无需任何操作` | 没东西要同步 | 「两边一样，不用动」 |
+| `云端更新了 N 个提交 —— 下载到本地` | 公司改的，拉回来了 | 「已下载最新，重启 DSH 生效」 |
+| `本地有新内容 —— 上传到云端` | 家里改的，传上去了 | 「已上传，公司那边下次同步能拿到」 |
+| `两边都有新内容 —— 先合并云端，再上传本地` | 两边都改了 | 「已自动合并并上传」 |
+| `合并冲突！已停止` | 两边改了同一段代码 | **停下来**，把冲突文件列给用户，让他决定 |
+| `连不上 GitHub` | 网络问题 | 说清楚是网络，**不要换别的仓库地址绕过去** |
 
-**两者不冲突**：all-transfer 管"整机迁移/备份"，本方案管"自创插件协同开发"。
+### 1.4 铁律（AI 必须遵守）
 
-## 目录结构
+1. **只碰 `dsh-plugins`（插件源码）。** 绝对不能 push/pull 到 `wx714713712a-tech/dsh-all-transfer`——那是密钥备份仓库，用户明确拒绝使用。
+2. **令牌永不回显。** 任何输出、总结、截图里都不能出现 token 值。
+3. **冲突就停。** 不许 `--force`、不许 `--hard reset`、不许丢弃用户改动。
+4. **不擅自上传。** 只在用户发了这个网址并说「同步」时执行；用户只是问「看看有什么」时加 `-DryRun`。
+5. **改完代码要提醒重启 DSH** 才生效。
 
-```
-D:\dsh-plugins\              ← git 仓库根
-├── .gitignore
-├── dsh-all-transfer\
-├── email-blaster\
-├── workspace-file-curator\
-└── view-88cc585e\
-```
+---
 
-DSH 通过 `link:` 指向这些目录，改完代码重启 DSH 即生效，无需重新安装。
+## 2. 用户视角：你到底要做什么
 
-## 仓库与分支
+**只做一件事：把这个网址发给 AI，说「同步插件」。**
 
-- 仓库：`wx714713712a-tech/dsh-all-transfer`
-- 分支：**`plugins`**（源码）
-- `main` 分支保留 all-transfer 的打包备份，**两者互不干扰**
+- 在公司，改完插件代码 → 发网址 → AI 自动上传
+- 在家里，想知道有没有更新 → 发网址 → AI 自动下载
 
-## 日常用法
+不用记命令，不用开终端，不用管 commit 号。
 
-### 每次开工前：先拉取
+---
 
-```powershell
-cd D:\dsh-plugins
-powershell -ExecutionPolicy Bypass -File .\sync-pull.ps1
-```
-
-### 每次改完：提交并推送
-
-```powershell
-cd D:\dsh-plugins
-powershell -ExecutionPolicy Bypass -File .\sync-push.ps1 -Message "改了邮件插件的发送逻辑"
-```
-
-## 冲突怎么办
-
-如果两台电脑**改了同一个文件的同一段代码**，拉取时会提示冲突：
+## 3. 原理（为什么这样能行）
 
 ```
-CONFLICT (content): Merge conflict in email-blaster/lib/smtp-send.js
+公司电脑                          云端 GitHub                        家里电脑
+────────                          ────────────                       ────────
+D:\dsh-plugins                    wx714713712a-tech                D:\dsh-plugins
+  （改代码）                        /dsh-plugins                          ）
+     │                              （唯一正本）                          │
+     ├── push ─────────────────→   main 分支   ────────────→ pull ───────┤
+     │                                                                  │
+  DSH 通过 link: 指向本地目录                                      同样是 link: 指向
+  → 重启即生效                                                     → 重启即生效
 ```
 
-处理方法：
+关键点：
 
-1. 打开那个文件，会看到这样的标记：
-   ```js
-   <<<<<<< HEAD
-   家里的版本
-   =======
-   公司的版本
-   >>>>>>> origin/plugins
-   ```
-2. 手动保留你要的（或两段都留），删掉 `<<<<<<<`、`=======`、`>>>>>>>` 这些行
-3. 然后：
-   ```powershell
-   git add .
-   git commit -m "解决冲突"
-   git push
-   ```
+- **仓库不在任何一台电脑上，在 GitHub 的服务器上。** 两台电脑的 `D:\dsh-plugins` 都只是副本。
+- **两机不直接相连**，全靠 GitHub 中转。公司 push 交上去，家里 pull 拿下来。
+- **DSH 是「链接式」安装**（`package.json` 里写 `link:D:/dsh-plugins/email-blaster`），所以文件一到，重启 DSH 就是新版，**不需要重装插件**。
 
-`sync-pull.ps1` 遇到冲突会**停下来并明确告诉你哪些文件冲突**，不会自动乱改。
+---
 
-## 重要原则
+## 4. 目录与插件对照
 
-1. **同一个插件，尽量别在两台机器上同时改同一个文件**
-   - 改不同文件 → git 自动合并，没问题
-   - 改同一文件的不同位置 → 通常也能自动合并
-   - 改同一文件的同一段 → 会冲突，需手动选择
-
-2. **账号/密钥绝不入库**
-   - `.gitignore` 已排除 `.credentials.yaml`、`web-login/`、`agy-accounts/`
-   - 两台电脑各自登录各自的账号
-
-3. **npm 装的插件不同步**
-   - 如 `dsh-xdpool`、`dshmarket`、`dsh-free-search` —— 这些是别人做的，用 DSH 插件市场更新即可
-
-## ⚠️ 国内网络注意事项（本机实测）
-
-**问题 1：git 提示要用户名密码**
-`http.extraHeader` 方式在本机不生效，必须把 token 内嵌进 remote URL：
-```powershell
-git remote set-url origin https://<你的token>@github.com/wx714713712a-tech/dsh-all-transfer.git
+```
+D:\dsh-plugins\                     ← git 仓库根（两台电脑都用这个固定路径）
+├── smart-sync.ps1                  ← 智能同步（自动判断方向）★ 主要用这个
+├── plugin-sync.ps1                 ← 手动版：-Action compare / push / pull
+├── compare-plugins.ps1             ← 只对比，不改动
+├── setup-home.ps1                  ← 家里首次配置（配 origin、拉 main）
+├── dsh-all-transfer\               ← 插件：整机备份上传
+├── dsh-recall\                     ← 插件：会话记忆检索
+├── email-blaster\                  ← 插件：批量发邮件
+├── view-88cc585e\                  ← 插件：自定义视图
+└── workspace-file-curator\         ← 插件：工作区文件整理
 ```
 
-**问题 2：连 GitHub 经常超时/DNS 失败**
-本机实测需要强制 HTTP/1.1：
-```powershell
-git config http.version HTTP/1.1
-```
-（已在本仓库配置好）
-
-**问题 3：推送偶尔失败**
-国内直连不稳，重试几次通常就能成功。`sync-push.ps1` 已内置失败提示。
-
-> 对比：GitHub REST API（all-transfer 用的）很稳（788ms），但 git 协议走的是不同端口/路径，
-> 更容易被干扰。两者可以并存：大文件备份用 all-transfer，代码同步用 git。
-
-## 首次在公司电脑上配置
-
-1. 装好 Git for Windows
-2. 把仓库克隆到同样的固定位置：
-   ```powershell
-   cd D:\
-   git clone -b plugins https://github.com/wx714713712a-tech/dsh-all-transfer.git dsh-plugins
-   ```
-3. 编辑 `%USERPROFILE%\.dsh\profiles\desktop\package.json`，把 4 个自创插件的 `link:` 路径改成 `D:/dsh-plugins/xxx`
-4. 在 profile 目录执行 `pnpm install`
-5. 重启 DSH
-6. 把 `sync-pull.ps1` / `sync-push.ps1` 拷到 `D:\dsh-plugins\`
-
-> 提示：克隆时如果提示要密码，用 GitHub token 当密码（或用 Git Credential Manager 登录一次）。
-
-## 文件说明
-
-| 文件 | 作用 |
+| 插件目录 | package.json 里的 name |
 |---|---|
-| `sync-pull.ps1` | 拉取并合并远端更新（冲突时停下提示） |
-| `sync-push.ps1` | 提交本地改动并推送 |
-| `.gitignore` | 排除缓存、密钥、依赖 |
-| `README.md` | 本文件 |
+| `dsh-all-transfer` | `dsh-all-transfer` |
+| `dsh-recall` | `dsh-recall` |
+| `email-blaster` | `@local/email-blaster` |
+| `view-88cc585e` | `@dsh-local/view-88cc585e-d6f4-4e4b-8aa5-a5510ce5acec` |
+| `workspace-file-curator` | `@local/workspace-file-curator` |
+
+---
+
+## 5. 冲突怎么办
+
+只有一种情况会冲突：**两台电脑改了同一个文件的同一段代码。**
+
+脚本会立刻停下，列出冲突文件，不会自动乱改。处理原理：
+
+1. 打开冲突文件，会看到 `<<<<<<<` / `=======` / `>>>>>>>` 标记
+2. 保留你要的内容，删掉这些标记行
+3. 然后：
+
+```powershell
+cd D:\dsh-plugins
+git add .
+git rebase --continue
+```
+
+想放弃本次合并、回到同步前的状态：
+
+```powershell
+git rebase --abort
+```
+
+---
+
+## 6. 常见问题
+
+| 症状 | 处理 |
+|---|---|
+| 提示连不上 GitHub / 超时 | 国内网络问题，脚本自动重试 4 次；仍失败就等会儿再试，别换别的地址 |
+| 提示要用户名密码 | 令牌没生效。确认 `-Token` 传对了，或 origin URL 里带令牌 |
+| 同步完插件没变化 | 忘了重启 DSH |
+| 家里没有 `D:\dsh-plugins` | 脚本会自动首次克隆；若失败见 1.2 |
+| 想看会做但不真改 | 加 `-DryRun` |
+| 只想看差异 | 跑 `compare-plugins.ps1` |
+
+---
+
+## 7. 安全边界
+
+- **账号、密钥、客户名单绝不入库。** `.gitignore` 已排除 `.credentials.yaml`、`web-login/`、`agy-accounts/`、`email-blaster/名单/`、`*.pem`、`*.key`。
+- **插件源码本身**（`email-blaster`、`dsh-recall` 等）会进这个仓库。仓库当前是**公开**的，如需改为私有请告知 AI。
+- **npm 安装的第三方插件不同步**（如 `dsh-xdpool`、`dsh-free-search`），那些用 DSH 插件市场更新即可。
+
+---
+
+## 8. 备用：手动模式
+
+不想用智能脚本时：
+
+```powershell
+# 只对比，不改动
+& 'D:\dsh-plugins\plugin-sync.ps1' -Action compare
+
+# 只上传
+& 'D:\dsh-plugins\plugin-sync.ps1' -Action push -Message "改了什么"
+
+# 只下载
+& 'D:\dsh-plugins\plugin-sync.ps1' -Action pull
+```

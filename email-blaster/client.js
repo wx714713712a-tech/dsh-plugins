@@ -261,6 +261,7 @@ window.__ModuleLoader__.load({
 .eb-tpl-preview{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:16px;background:#fff;color:#222;overflow:auto}
 .eb-tpl-preview img{max-width:100%;height:auto}
 .eb-chip-sm{padding:1px 7px;font-size:11px}
+.eb-chip-sel{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}
 .eb-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:24px}
 .eb-modal{width:min(780px,100%);max-height:88vh;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.28)}
 .eb-modal-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
@@ -2058,10 +2059,31 @@ window.__ModuleLoader__.load({
         .trim();
     }
 
-    /** 把 %Title% / {{name}} 这类记号变成编辑器里的可视胶囊 */
+    /** 把 %Title% / {{name}} 这类记号变成编辑器里的可视胶囊（可带样式） */
+    function mkChipEl(tag, styleAttr) {
+      const meta = tagMeta(tag);
+      const chip = document.createElement('span');
+      chip.className = 'eb-chip';
+      chip.setAttribute('contenteditable', 'false');
+      chip.setAttribute('data-tag', tag);
+      chip.setAttribute('data-kind', chipKind(tag));
+      chip.setAttribute('title', styleAttr ? tag + '（已设样式）' : tag);
+      if (styleAttr) chip.setAttribute('style', styleAttr);
+      chip.textContent = meta.label;
+      return chip;
+    }
+
     function paintChips(root, html) {
       if (!root) return;
       root.innerHTML = html || '';
+      // 先把「带样式的记号」（<span style="...">%Title%</span>）还原成带样式的胶囊
+      Array.prototype.forEach.call(Array.from(root.querySelectorAll('span[style]')), (span) => {
+        if (span.querySelector('*')) return;
+        const txt = String(span.textContent || '').trim();
+        if (!/^%[^%]{1,64}%$/.test(txt) && !/^\{\{[^}]{1,32}\}\}$/.test(txt)) return;
+        const chip = mkChipEl(txt, span.getAttribute('style') || '');
+        span.parentNode.replaceChild(chip, span);
+      });
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -2076,15 +2098,7 @@ window.__ModuleLoader__.load({
         let m;
         while ((m = CHIP_RE.exec(text))) {
           if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-          const meta = tagMeta(m[0]);
-          const chip = document.createElement('span');
-          chip.className = 'eb-chip';
-          chip.setAttribute('contenteditable', 'false');
-          chip.setAttribute('data-tag', m[0]);
-          chip.setAttribute('data-kind', chipKind(m[0]));
-          chip.setAttribute('title', m[0]);
-          chip.textContent = meta.label;
-          frag.appendChild(chip);
+          frag.appendChild(mkChipEl(m[0], ''));
           last = m.index + m[0].length;
         }
         if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
@@ -2092,13 +2106,21 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** 胶囊还原成记号，得到要存盘的 HTML */
+    /** 胶囊还原成记号，得到要存盘的 HTML（保留胶囊上的样式） */
     function stripChips(root) {
       if (!root) return '';
       const clone = root.cloneNode(true);
       Array.prototype.forEach.call(clone.querySelectorAll('.eb-chip'), (chip) => {
         const tag = chip.getAttribute('data-tag') || '';
-        chip.parentNode.replaceChild(document.createTextNode(tag), chip);
+        const st = String(chip.getAttribute('style') || '').trim();
+        if (st) {
+          const span = document.createElement('span');
+          span.setAttribute('style', st);
+          span.appendChild(document.createTextNode(tag));
+          chip.parentNode.replaceChild(span, chip);
+        } else {
+          chip.parentNode.replaceChild(document.createTextNode(tag), chip);
+        }
       });
       return clone.innerHTML;
     }
@@ -2392,10 +2414,33 @@ window.__ModuleLoader__.load({
         setSeq((n) => n + 1);
       };
 
+      const FONT_PX = { 1: '10px', 2: '13px', 3: '16px', 4: '18px', 5: '24px', 6: '32px', 7: '48px' };
+      /** 把工具栏的格式化命令作用在「选中的宏胶囊」上 */
+      const styleChip = (chip, cmd, val) => {
+        if (!chip) return false;
+        const s = chip.style;
+        if (cmd === 'bold') { s.fontWeight = (s.fontWeight === '700' || s.fontWeight === 'bold') ? 'normal' : '700'; return true; }
+        if (cmd === 'italic') { s.fontStyle = s.fontStyle === 'italic' ? 'normal' : 'italic'; return true; }
+        if (cmd === 'underline') { s.textDecoration = String(s.textDecoration || '').indexOf('underline') >= 0 ? 'none' : 'underline'; return true; }
+        if (cmd === 'strikeThrough') { s.textDecoration = String(s.textDecoration || '').indexOf('line-through') >= 0 ? 'none' : 'line-through'; return true; }
+        if (cmd === 'foreColor') { s.color = val; return true; }
+        if (cmd === 'hiliteColor' || cmd === 'backColor') { s.backgroundColor = val; return true; }
+        if (cmd === 'fontSize') { s.fontSize = FONT_PX[String(val)] || (String(val).indexOf('px') > 0 ? String(val) : '16px'); return true; }
+        if (cmd === 'removeFormat') { chip.removeAttribute('style'); return true; }
+        return false;
+      };
+
       const exec = (cmd, val) => {
         if (mode !== 'design') { notify('源码模式下不能格式化，先切回设计视图', 'err'); return; }
         const el = editorRef.current;
         if (!el) return;
+        // 选中了某个宏胶囊：样式直接加在记号上（发给客户时也带着这个样式）
+        const chip = selChipRef.current;
+        if (chip && el.contains(chip) && styleChip(chip, cmd, val)) {
+          setDirty(true);
+          runPreview();
+          return;
+        }
         el.focus();
         try {
           document.execCommand('styleWithCSS', false, true);
@@ -2467,6 +2512,7 @@ window.__ModuleLoader__.load({
       // ---- 图片：点选后 8 向缩放；从外部拖入图片地址显示插入位置 ----
       const wrapRef = useRef(null);
       const selImgRef = useRef(null);
+      const selChipRef = useRef(null);
       const dragRef = useRef(null);
       const [selBox, setSelBox] = useState(null);
       const [dropTop, setDropTop] = useState(null);
@@ -2544,7 +2590,23 @@ window.__ModuleLoader__.load({
       };
 
       const onCanvasMouseDown = (e) => { if (pickImg(e.target)) e.preventDefault(); };
-      const onCanvasClick = (e) => { if (!pickImg(e.target)) clearImg(); };
+      const clearChip = useCallback(() => {
+        const c = selChipRef.current;
+        if (c && c.parentNode) c.classList.remove('eb-chip-sel');
+        selChipRef.current = null;
+      }, []);
+      const selectChip = (chip) => {
+        if (!chip) return;
+        if (selChipRef.current && selChipRef.current !== chip) selChipRef.current.classList.remove('eb-chip-sel');
+        selChipRef.current = chip;
+        chip.classList.add('eb-chip-sel');
+      };
+      const onCanvasClick = (e) => {
+        const chip = e.target && e.target.closest ? e.target.closest('.eb-chip') : null;
+        if (chip) { selectChip(chip); clearImg(); return; }
+        clearChip();
+        if (!pickImg(e.target)) clearImg();
+      };
       const onCanvasKeyDown = (e) => {
         const img = selImgRef.current;
         if (!img) return;
@@ -2664,6 +2726,11 @@ window.__ModuleLoader__.load({
           style: { width: '26px', height: '24px', padding: '1px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '5px', background: 'transparent' },
           onChange: (e) => exec('foreColor', e.target.value),
         }),
+        h('input', {
+          type: 'color', title: '文字背景色（也叫高亮）', defaultValue: '#ffff00',
+          style: { width: '26px', height: '24px', padding: '1px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '5px', background: 'transparent' },
+          onChange: (e) => exec('hiliteColor', e.target.value),
+        }),
         h('span', { className: 'eb-tool-sep' }),
         h('button', { type: 'button', className: 'eb-tool', title: '左对齐', onClick: () => exec('justifyLeft') }, '⇤'),
         h('button', { type: 'button', className: 'eb-tool', title: '居中', onClick: () => exec('justifyCenter') }, '⇔'),
@@ -2724,7 +2791,8 @@ window.__ModuleLoader__.load({
         }),
         namedList.length
           ? h('span', { className: 'eb-hint', style: { marginLeft: '2px' } }, '共 ' + namedList.length + ' 个，插入后显示为 ' + '%标识%')
-          : null);
+          : null,
+        h('span', { className: 'eb-hint', style: { marginLeft: '6px' } }, '· 点正文里的宏再点上方 B/I/U/颜色/字号，可给这个宏单独设样式（发出去也带）'));
 
       const side = h('div', { className: 'eb-ed-side' },
         h('div', { className: 'eb-row' },

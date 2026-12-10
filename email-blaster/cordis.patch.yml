@@ -1,0 +1,4 @@
+- insert:
+    - id: email-blaster
+      name: '@local/email-blaster'
+      config: {}

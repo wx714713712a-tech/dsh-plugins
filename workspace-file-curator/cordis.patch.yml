@@ -1,0 +1,3 @@
+- insert:
+    - id: workspace-file-curator
+      name: '@local/workspace-file-curator'

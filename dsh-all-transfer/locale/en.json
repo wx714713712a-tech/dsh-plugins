@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "All Transfer",
+    "description": "Back up all installed DSH plugins (including self-created local ones), free-model data and account secrets to a private GitHub repo, and restore them on another machine.",
+    "detail": "docs/DETAIL.md"
+  }
+}

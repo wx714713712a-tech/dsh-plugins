@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="All Transfer">
+  <!-- stacked disks (all plugins) -->
+  <ellipse cx="12" cy="5.6" rx="7.2" ry="2.8" />
+  <path d="M4.8 5.6v3.2c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V5.6" />
+  <path d="M4.8 9.6v3.2c0 1.55 3.22 2.8 7.2 2.8s7.2-1.25 7.2-2.8V9.6" />
+  <!-- cloud upload arrow -->
+  <path d="M12 20v-6" />
+  <path d="M9.4 16.6 12 14l2.6 2.6" />
+  <path d="M7.6 13.2a4.6 4.6 0 0 1 8.8-1.2" />
+</svg>

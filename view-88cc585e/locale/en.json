@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skills quick reference",
+    "description": "A read-only sidebar page that lists skills under ~/.dsh/skills by category, supports searching by name, and copies a skill-use phrase with one click."
+  }
+}

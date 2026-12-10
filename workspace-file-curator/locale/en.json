@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workspace file curator",
+    "description": "Adds a right-sidebar tab that curates workspace files: sort them into categories (final output / intermediate / external input / script), mark who they are for (human / AI / both), pin or mark important files, add notes, and delete files into a recoverable recycle bin. Each output is automatically tagged with the session that produced it, so opening a window shows only that session's outputs; older files can be claimed to the current session with the ○ button. Files nobody has claimed sit together in an Unowned section instead of leaking into other sessions' views. Metadata and the recycle bin live in .dsh-file-curator inside each workspace. Open it from the right sidebar guide.",
+    "detail": "docs/DETAIL.md"
+  }
+}

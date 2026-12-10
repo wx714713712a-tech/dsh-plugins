@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "全量迁移",
+    "description": "把 DSH 全部已安装插件（含自创本地插件）、免费模型数据与账号密钥打包同步到私有 GitHub 仓库，换机一键取回。",
+    "detail": "docs/DETAIL.md"
+  }
+}

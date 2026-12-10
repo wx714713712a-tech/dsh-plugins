@@ -1,0 +1,50 @@
+{
+  "name": "@local/email-blaster",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "Batch cold-email sender for DeepSeek Harness: random macro content engine, multi-account SES SMTP scheduling, recipient/blacklist management.",
+  "icon": "./icon.svg",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "package.json",
+    "迁移与使用说明.md",
+    "防垃圾邮件策略草稿.md",
+    "1and1资料吸收评估.md",
+    "1and1全量清单核对.md",
+    "素材库"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.1 <0.3.0-0",
+    "@deepseek-ai/schemastery": ">=3.18.4 <4"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

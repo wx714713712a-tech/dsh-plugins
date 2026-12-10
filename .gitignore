@@ -1,0 +1,33 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+.cache/
+
+# DSH 运行时缓存（会自动生成，不该进版本库）
+.dsh-project-memory/
+*.log
+
+# 账号/密钥（两边各自登录，绝不入库）
+.credentials.yaml
+web-login/
+agy-accounts/
+*.pem
+*.key
+
+# 客户数据（收件人名单、发信记录等隐私，绝不入库）
+email-blaster/名单/
+email-blaster/_backup/
+email-blaster/.dsh-project-memory/
+
+# 编辑器/系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 临时文件
+*.tmp
+*.bak
+*.bak-*

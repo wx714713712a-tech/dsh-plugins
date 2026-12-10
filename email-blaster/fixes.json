@@ -1,0 +1,4 @@
+{
+ "99": ["  // 发送前自检：block 级不发；blockOnFail=false 时降级为警告（仅记录）", "  const spamCfg = config.spamCheck || {};"],
+ "118": "      if (!password) throw new Error(`账号 ${item.account} 未保存 SMTP 密码`);"
+}

@@ -81,6 +81,9 @@ window.__ModuleLoader__.load({
         'claim': 'Claim as this session\'s output',
         'unclaim': 'Unclaim from this session',
         'claim.done': 'Claimed to this session',
+        'claimAll': 'Claim all to this session',
+        'claimAll.hint': 'Register every file currently listed under this session. Use it for files produced before automatic attribution existed.',
+        'claimAll.done': 'file(s) claimed',
         'unowned': 'Unowned',
         'unowned.hint': 'Not owned by any session yet. Open the session that made them and click ○ to claim.',
         'scratch.empty': 'Nothing to inject — the scratchpad is empty.',
@@ -169,6 +172,9 @@ window.__ModuleLoader__.load({
         'claim': '认领为本会话产出',
         'unclaim': '取消认领',
         'claim.done': '已认领到本会话',
+        'claimAll': '全部认领到本会话',
+        'claimAll.hint': '把当前列出的文件都登记为本会话产出。自动归属之前产出的老文件用这个补登。',
+        'claimAll.done': '个文件已归属',
         'unowned': '未归属',
         'unowned.hint': '这些文件还没有归属到任何会话。打开对应的会话窗口，点 ○ 认领。',
         'scratch.empty': '速记板是空的，没有可注入的内容。',
@@ -432,6 +438,19 @@ window.__ModuleLoader__.load({
         const r = await api('claim', { sessionId, path: filePath, add, external: !!isExternal }).catch((e) => ({ ok: false, error: String(e) }));
         if (r.ok) {
           setToast(t(add ? 'claim.done' : 'unclaim'));
+          setTimeout(() => setToast(''), 4000);
+          await load();
+        } else setError(r.error);
+      };
+      // Bulk claim: register every currently listed workspace file under this
+      // session. Automatic attribution covers write/edit/present calls, but
+      // files produced before that existed (or by unusual means) need this.
+      const doClaimAll = async () => {
+        const targets = rows.filter((f) => !f.external).map((f) => f.path);
+        if (!targets.length) return;
+        const r = await api('claimAll', { sessionId, paths: targets }).catch((e) => ({ ok: false, error: String(e) }));
+        if (r.ok) {
+          setToast((r.added || 0) + ' ' + t('claimAll.done'));
           setTimeout(() => setToast(''), 4000);
           await load();
         } else setError(r.error);
@@ -735,6 +754,15 @@ window.__ModuleLoader__.load({
               }, folders ? t('folders.on') : t('folders.off')),
             ),
             filter === 'readable' ? h('div', { style: { opacity: .55, fontSize: 11, marginBottom: 8 } }, t('hidden.hint')) : null,
+            // Bulk claim lives in the workspace view: that is where unowned
+            // files are visible, so "claim everything I can see" is unambiguous.
+            scope === 'workspace' && filter !== 'archived' ? h('div', { style: { ...S.chips, marginBottom: 6 } },
+              h('button', {
+                style: { ...S.btn, fontSize: 11 },
+                title: t('claimAll.hint'),
+                onClick: doClaimAll,
+              }, t('claimAll')),
+            ) : null,
             h('div', { style: { ...S.chips, marginBottom: 6 } },
               h('span', { style: { opacity: .6, fontSize: 11, alignSelf: 'center', marginRight: 2 } }, t('category') + ':'),
               ['any', ...CATEGORIES].map((c) => h('button', {

@@ -283,6 +283,36 @@ export function apply(ctx) {
     }
     return out;
   }
+  // --- Authoring tools -------------------------------------------------------
+  // Only tools that CREATED or MODIFIED a file prove authorship. Read-only
+  // tools (read/glob/grep/ls) and pwsh mention incidental files from other
+  // windows, past sessions, and even system paths — folding those in is the
+  // cross-window leak the old note below warned about.
+  //
+  // This is also the only hope for forked sessions: `workspace/changes` carries
+  // just `{turn}`, so `workspaceChanges.summary(sessionId, seq)` cannot resolve
+  // an INHERITED seq (that derived state was not copied along with the seed
+  // events). But `tool/call` events ARE copied verbatim, arguments included —
+  // so the path is right there in the log.
+  const AUTHORING_TOOLS = {
+    write: (a) => (a && typeof a.file_path === 'string' ? [a.file_path] : []),
+    edit: (a) => (a && typeof a.file_path === 'string' ? [a.file_path] : []),
+    present: (a) => (Array.isArray(a && a.files)
+      ? a.files.map((f) => f && f.path).filter((p) => typeof p === 'string')
+      : []),
+  };
+  function authoredPaths(data) {
+    if (!data || typeof data.name !== 'string') return [];
+    const pick = AUTHORING_TOOLS[data.name];
+    if (!pick) return [];
+    let args = data.arguments;
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args); } catch { return []; }
+    }
+    if (!args || typeof args !== 'object') return [];
+    try { return pick(args); } catch { return []; }
+  }
+
   async function sessionPaths(sessionId, cwd) {
     const out = new Map(); // rel path -> source ('ai' | 'input' | 'tool')
     const external = []; // attachments living outside the workspace, in place
@@ -355,12 +385,19 @@ export function apply(ctx) {
             }
           }
         }
+      } else if (ev.type === 'tool/call') {
+        // Authorship from write/edit/present calls. Works for forked sessions
+        // too: the seed copy carries these events with their arguments intact,
+        // unlike `workspace/changes`, whose per-turn file list must be derived
+        // through summary() and is therefore unavailable for inherited seqs.
+        for (const raw of authoredPaths(ev.data)) add(raw, 'ai');
       }
-      // NOTE: we deliberately do NOT mine `tool/*` events for paths. Tool
-      // results (glob/ls/grep/read) mention incidental files from other
-      // windows and past sessions; treating those as "this session's files"
-      // leaks cross-window files into the session view. AI-produced files are
-      // already covered authoritatively by `workspace/changes` above.
+      // NOTE: we still refuse to mine `tool/*` RESULTS for paths — results of
+      // glob/ls/grep/read mention incidental files from other windows and past
+      // sessions. Only `tool/call` of the AUTHORING tools above counts, because
+      // a write/edit/present call names exactly the file this session produced.
+      // That is what rescues forked sessions, whose inherited
+      // `workspace/changes` seqs cannot be resolved through summary().
     }
     return { paths: out, external };
   }
@@ -598,6 +635,27 @@ export function apply(ctx) {
       meta.files[rel] = next;
       await writeJson(metaPath(cwd), meta);
       return { ok: true, producedBy: arr };
+    },
+    // Bulk claim: register every listed workspace file under this session.
+    // Automatic attribution covers write/edit/present calls; this is the manual
+    // fallback for files produced before the fix, or by unusual means.
+    // Only workspace-relative paths are accepted (safeRel rejects the rest);
+    // external inputs keep using 'claim'.
+    'claimAll': async (p) => {
+      const cwd = await cwdOf(p.sessionId);
+      const meta = await loadMeta(cwd);
+      let added = 0;
+      for (const raw of Array.isArray(p.paths) ? p.paths : []) {
+        let rel;
+        try { rel = safeRel(raw); } catch { continue; }
+        const cur = meta.files[rel] || {};
+        const arr = Array.isArray(cur.producedBy) ? cur.producedBy : [];
+        if (arr.includes(p.sessionId)) continue;
+        meta.files[rel] = { ...cur, producedBy: arr.concat(p.sessionId) };
+        added += 1;
+      }
+      if (added) await writeJson(metaPath(cwd), meta);
+      return { ok: true, added };
     },
     'delete': async (p) => {
       const cwd = await cwdOf(p.sessionId);

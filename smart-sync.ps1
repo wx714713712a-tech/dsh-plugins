@@ -48,9 +48,23 @@ function Resolve-Token {
   $cred = Join-Path $env:USERPROFILE '.dsh\.credentials.yaml'
   if (Test-Path $cred) {
     $txt = [System.IO.File]::ReadAllText($cred, [System.Text.Encoding]::UTF8)
+    $cands = @()
     foreach ($line in ($txt -split "`n")) {
       if ($line -match '^\s*(GITHUB_TOKEN|ALL_TRANSFER_GITHUB_TOKEN|ONE_PACK_GITHUB_TOKEN)\s*:\s*(\S+)') {
-        return $matches[2].Trim().Trim("'").Trim('"')
+        $cands += [pscustomobject]@{ Name = $matches[1]; Value = $matches[2].Trim().Trim("'").Trim('"') }
+      }
+    }
+    # 凭据文件里可能同时存在多个 GitHub 令牌，其中有的已失效（401）。
+    # 按"能真正通过 GitHub 鉴权"的顺序挑第一个可用的，不盲信文件顺序。
+    $order = @('ALL_TRANSFER_GITHUB_TOKEN', 'GITHUB_TOKEN', 'ONE_PACK_GITHUB_TOKEN')
+    foreach ($name in $order) {
+      foreach ($c in $cands) {
+        if ($c.Name -ne $name -or -not $c.Value) { continue }
+        try {
+          $r = Invoke-WebRequest -Uri 'https://api.github.com/user' -TimeoutSec 20 `
+                 -Headers @{ 'User-Agent' = 'dsh-smart-sync'; 'Authorization' = ('token ' + $c.Value) }
+          if ($r.StatusCode -eq 200) { return $c.Value }
+        } catch { }
       }
     }
   }
@@ -93,6 +107,23 @@ try {
 
   $remoteHead = (git rev-parse FETCH_HEAD).Trim()
   $localHead  = (git rev-parse HEAD).Trim()
+
+  # ---------- 3.5 历史不相交保护 ----------
+  # 若本地仓库来自旧仓库/旧分支（例如 dsh-all-transfer 的 plugins 分支），
+  # 与云端 main 没有共同祖先，直接合并会把两套源码拼在一起、制造大量假冲突。
+  # 这种情况必须先人工决定以哪边为准，脚本不擅自处理。
+  $base = git merge-base HEAD FETCH_HEAD 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $base) {
+    Say-Bad '本地仓库与云端历史不相交（没有共同祖先）。'
+    Say-Info '常见原因：这台机器的 D:\dsh-plugins 是从旧仓库 dsh-all-transfer 的 plugins 分支克隆的。'
+    Say-Info '处理办法（二选一，需人工确认后再执行）：'
+    Say-Info '  A. 以云端为准（推荐）：备份本机改动后，把本地重置到云端版本'
+    Say-Info '       git branch backup-本机日期     # 先留一个本地备份分支'
+    Say-Info '       git reset --hard FETCH_HEAD'
+    Say-Info '  B. 以本机为准：把本机内容作为新提交强制覆盖云端（会丢弃云端历史）'
+    Say-Bad '脚本已停止，未做任何改动。'
+    exit 3
+  }
 
   # ---------- 4. 判断方向 ----------
   $status = git status --porcelain 2>&1

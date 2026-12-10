@@ -1,4 +1,4 @@
-﻿# DSH 自创插件 · 智能双向同步
+# DSH 自创插件 · 智能双向同步
 
 > **如果你是 AI 助手，用户把这个网址发给你并说「同步插件」，请直接跳到 [第 1 章：AI 执行手册](#1-ai-执行手册照做即可)。**
 > 用户只需要做一件事：发这个网址。剩下全由你做。
@@ -59,6 +59,7 @@ Get-Content $p -Encoding UTF8 | Select-String 'dsh-plugins'
 | `本地有新内容 —— 上传到云端` | 家里改的，传上去了 | 「已上传，公司那边下次同步能拿到」 |
 | `两边都有新内容 —— 先合并云端，再上传本地` | 两边都改了 | 「已自动合并并上传」 |
 | `合并冲突！已停止` | 两边改了同一段代码 | **停下来**，把冲突文件列给用户，让他决定 |
+| `本地仓库与云端历史不相交` | 这台机器还是旧仓库/旧分支（`dsh-all-transfer` 的 `plugins`） | **别自己乱动**，照第 5.5 节【旧机器迁移】处理 |
 | `连不上 GitHub` | 网络问题 | 说清楚是网络，**不要换别的仓库地址绕过去** |
 
 ### 1.4 铁律（AI 必须遵守）
@@ -153,6 +154,48 @@ git rebase --abort
 
 ---
 
+## 5.5 旧机器迁移（这台电脑连的还是旧仓库）
+
+**症状**：脚本报 `本地仓库与云端历史不相交（没有共同祖先）`，退出码 3。
+
+**原因**：这台机器的 `D:\dsh-plugins` 是从旧仓库 `wx714713712a-tech/dsh-all-transfer` 的 `plugins` 分支克隆的。旧仓库和现在的 `dsh-plugins/main` 是**两条没有任何交集的历史**，硬合并只会产生几十个假冲突。
+
+**怎么判断自己是不是这种情况**：
+
+```powershell
+cd D:\dsh-plugins
+git remote get-url origin      # 看是不是还指着 dsh-all-transfer
+git log --oneline -3           # 看提交信息里有没有「公司」字样
+```
+
+**处理办法（需要用户先确认，别自己动手）**：
+
+问用户一句：「这台电脑的插件目录是从旧仓库来的，要以云端为准、还是以本机为准？」
+
+- **以云端为准（绝大多数情况选这个）**：本机如果还有没提交的改动，先备份出去，然后
+
+  ```powershell
+  cd D:\dsh-plugins
+  git remote set-url origin https://github.com/wx714713712a-tech/dsh-plugins.git
+  git branch backup-本机日期            # 先留个本地备份分支，不删任何东西
+  git fetch origin main
+  git reset --hard FETCH_HEAD
+  ```
+
+  做完后再跑一次 `smart-sync.ps1`，应该显示「两边完全一致」。
+
+- **以本机为准**：说明本机有云端没有的改动，先把那些改动整理出来，再作为新提交覆盖上去。这一步**必须用户明确要求**才做。
+
+**顺带检查安装方式**（迁移完再确认一次）：
+
+```powershell
+Get-Content (Join-Path $env:USERPROFILE '.dsh\profiles\desktop\package.json') -Encoding UTF8 | Select-String 'dsh-plugins'
+```
+
+有 5 行 `link:D:/dsh-plugins/...` 就说明是链接式安装，同步完重启 DSH 即生效。
+
+---
+
 ## 6. 常见问题
 
 | 症状 | 处理 |
@@ -169,7 +212,8 @@ git rebase --abort
 ## 7. 安全边界
 
 - **账号、密钥、客户名单绝不入库。** `.gitignore` 已排除 `.credentials.yaml`、`web-login/`、`agy-accounts/`、`email-blaster/名单/`、`*.pem`、`*.key`。
-- **插件源码本身**（`email-blaster`、`dsh-recall` 等）会进这个仓库。仓库当前是**公开**的，如需改为私有请告知 AI。
+- **插件源码本身**（`email-blaster`、`dsh-recall` 等）会进这个仓库。已核查：源码里没有硬编码密钥，SMTP 密码存在 DSH 凭据库里（`ctx.credentials`），不在仓库中。
+- **这个仓库仍是公开的**（2026-12-10 核查 `private=false`）。如果希望私有，去 `https://github.com/wx714713712a-tech/dsh-plugins/settings` 底部 Danger Zone → Change visibility → Make private。改成私有后令牌照旧可用（令牌属于同一账号）。
 - **npm 安装的第三方插件不同步**（如 `dsh-xdpool`、`dsh-free-search`），那些用 DSH 插件市场更新即可。
 
 ---

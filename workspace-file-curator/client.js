@@ -16,6 +16,14 @@ window.__ModuleLoader__.load({
     const KIND = 'wfc-files';
     const NS = 'wfc';
 
+    // Client timestamps mirror the host stamp (index.js scratchStamp):
+    // —— YYYY-MM-DD HH:mm:ss —— on its own line, marking an entry boundary.
+    const stampStr = (d) => {
+      const t = d instanceof Date ? d : new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      return '—— ' + t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate())
+        + ' ' + p(t.getHours()) + ':' + p(t.getMinutes()) + ':' + p(t.getSeconds()) + ' ——';
+    };
     const dict = {
       en: {
         'tab.title': 'File curator',
@@ -59,7 +67,7 @@ window.__ModuleLoader__.load({
         'reference.fail': 'Could not reference the file (chat input unavailable)',
         'scratch': 'Scratchpad',
         'scratch.ph': 'Jot down notes, requirements, or reminders here…',
-        'scratch.hint': 'Saved automatically in the workspace. Inject into chat to give the agent this context.',
+        'scratch.hint': 'Each new note starts with a time separator (—— time ——). Saved automatically. Inject into chat to give the agent this context.',
         'scratch.inject': 'Inject into chat',
         'scratch.injected': 'Scratchpad injected into the chat input',
         'scratch.inject.fail': 'Could not inject (chat input unavailable)',
@@ -81,12 +89,45 @@ window.__ModuleLoader__.load({
         'claim': 'Claim as this session\'s output',
         'unclaim': 'Unclaim from this session',
         'claim.done': 'Claimed to this session',
-        'claimAll': 'Claim all to this session',
-        'claimAll.hint': 'Register every file currently listed under this session. Use it for files produced before automatic attribution existed.',
-        'claimAll.done': 'file(s) claimed',
         'unowned': 'Unowned',
         'unowned.hint': 'Not owned by any session yet. Open the session that made them and click ○ to claim.',
         'scratch.empty': 'Nothing to inject — the scratchpad is empty.',
+        'scratch.organize': 'Tidy up',
+        'scratch.organizing': 'Tidying…',
+        'scratch.organized': 'Tidied',
+        'scratch.organized.stats': 'Tidied · {s} sections, {i} items, {d} duplicates removed',
+        'scratch.organize.fail': 'Nothing to tidy up',
+        'scratch.backups': 'History',
+        'scratch.backups.empty': 'No history yet. Tidying up saves a copy first.',
+        'scratch.restore': 'Restore',
+        'scratch.restored': 'Restored from history',
+        'scratch.backup.done': 'A copy was saved to history first',
+        'scratch.back': 'Back',
+        'scratch.untitled': 'Uncategorized',
+        'scratch.ai': 'Let AI organize',
+        'scratch.ai.busy': 'AI organizing…',
+        'scratch.ai.done': 'AI-organized',
+        'scratch.ai.fail': 'AI organize failed — the original is untouched. Try again.',
+        'scratch.ai.injected': 'Asked the agent to organize the scratchpad',
+        'scratch.ai.prompt': 'Please summarize the scratchpad at {path} into a SHORTER record — do NOT copy it line by line with numbers added. Rewrite in your own words: merge each topic into one short paragraph (keep the topics in their original order, never rank by importance), aim for about a third of the original length, drop filler and minor enumerations, but keep URLs, ports, numbers, dates, code identifiers, firm conclusions and next-step suggestions. Do NOT add sequence numbers (1. 2. 3.) or bullets — timestamps and original order already show the sequence. Lines like —— 2026-12-16 15:42:34 —— are entry boundaries: keep each separator line verbatim as the header of its summary paragraph, summarize each stamped entry separately, never merge entries from different timestamps, never invent one for unstamped content. Keep tables/diagrams only if they carry key information; if too long to inline, note its location. Write the summary to {aiPath}, NOT over the original. If the pad is empty, stop and say so.',
+        'scratch.scope.session': 'This session',
+        'scratch.scope.workspace': 'Whole workspace',
+        'scratch.scope.hint.session': 'Only this conversation window sees and injects this pad.',
+        'scratch.scope.hint.workspace': 'Shared by every window in this workspace.',
+        'scratch.ws.title': 'Whole workspace',
+        'scratch.ws.self': 'Workspace pad (written by you)',
+        'scratch.ws.session': 'This session',
+        'scratch.ws.session.hint': 'The current window\'s pad, shown here as a reference. Switch to "This session" above to edit it.',
+        'scratch.ws.session.empty': 'This session\'s pad is empty.',
+        'scratch.ws.edit': 'View / edit',
+        'scratch.ws.hide': 'Collapse',
+        'scratch.ai.view': 'AI version',
+        'scratch.ai.raw': 'Original',
+        'scratch.ai.showRaw': 'Show original',
+        'scratch.ai.hideRaw': 'Hide original',
+        'scratch.ai.clear': 'Remove AI version',
+        'scratch.ai.cleared': 'AI version removed — back to the original',
+        'scratch.ai.emptyHint': 'No AI version yet. Click "Let AI organize" and the tidied version will appear here; the original stays folded below.',
         'sel.quote': 'Quote text',
         'sel.scratch': 'Save to scratchpad',
         'sel.scratch.done': 'Saved to scratchpad',
@@ -101,7 +142,14 @@ window.__ModuleLoader__.load({
         'delete': 'Delete',
         'restore': 'Restore',
         'purge': 'Delete forever',
+        'purge.confirm': 'This cannot be undone. Permanently delete this item?',
         'recycle.empty': 'Recycle bin is empty.',
+        'recycle.system': 'Windows Recycle Bin',
+        'recycle.gone': 'No longer in the Recycle Bin — it was emptied, so this cannot be restored.',
+        'recycle.note': 'Items live in the Windows Recycle Bin and keep using disk space until Windows empties it (30-day timer).',
+        'recycle.size': 'Recycle Bin on disk',
+        'purge.system': 'Empty the Recycle Bin in Windows to free this space.',
+        'delete.done': 'Deleted — moved to the Windows Recycle Bin.',
         'deleted': 'Deleted',
         'err': 'Error',
         'type': 'Type',
@@ -150,7 +198,7 @@ window.__ModuleLoader__.load({
         'reference.fail': '无法引用文件（聊天输入框不可用）',
         'scratch': '速记板',
         'scratch.ph': '随手记下要点、要求或备忘…',
-        'scratch.hint': '自动保存在工作区。点「注入会话」把内容作为上下文交给智能体。',
+        'scratch.hint': '每记一条，开头会自动加一行时间分隔（—— 时间 ——）。自动保存。点「注入会话」把内容作为上下文交给智能体。',
         'scratch.inject': '注入会话',
         'scratch.injected': '已把速记板内容注入聊天输入框',
         'scratch.inject.fail': '无法注入（聊天输入框不可用）',
@@ -172,12 +220,45 @@ window.__ModuleLoader__.load({
         'claim': '认领为本会话产出',
         'unclaim': '取消认领',
         'claim.done': '已认领到本会话',
-        'claimAll': '全部认领到本会话',
-        'claimAll.hint': '把当前列出的文件都登记为本会话产出。自动归属之前产出的老文件用这个补登。',
-        'claimAll.done': '个文件已归属',
         'unowned': '未归属',
         'unowned.hint': '这些文件还没有归属到任何会话。打开对应的会话窗口，点 ○ 认领。',
         'scratch.empty': '速记板是空的，没有可注入的内容。',
+        'scratch.organize': '一键整理',
+        'scratch.organizing': '整理中…',
+        'scratch.organized': '整理完成',
+        'scratch.organized.stats': '整理完成 · {s} 个分组、{i} 条内容、去掉 {d} 条重复',
+        'scratch.organize.fail': '没有可整理的内容',
+        'scratch.backups': '历史版本',
+        'scratch.backups.empty': '还没有历史版本。每次整理前会自动存一份。',
+        'scratch.restore': '恢复',
+        'scratch.restored': '已从历史版本恢复',
+        'scratch.backup.done': '已先把当前内容存进历史版本',
+        'scratch.back': '返回',
+        'scratch.untitled': '未归类',
+        'scratch.ai': 'AI 整理',
+        'scratch.ai.busy': 'AI 整理中…',
+        'scratch.ai.done': 'AI 整理完成',
+        'scratch.ai.fail': 'AI 整理失败，原文未动，请重试',
+        'scratch.ai.injected': '已让智能体整理速记板',
+        'scratch.ai.prompt': '请把速记板 {path} 总结成一份更短的记录——不要逐行照抄只加编号。用自己的话重写：每个主题合并成一条简短的段落（主题保持原文先后，不要按重要程度排序），整篇约为原文三分之一，删掉铺陈和次要枚举，但保留 URL、端口、数字、日期、代码标识符、确定结论和下一步建议。不要加「1. 2. 3.」序号，也不要用项目符号——时间戳和原文顺序本身已表明先后。「—— 年-月-日 时:分:秒 ——」式的时间分隔线是条目边界：把分隔线原样保留在每条总结开头当条头、下面写总结段落，按它分条分别总结，不要把不同时间的条目合并，不要给无时间内容编造时间。表格/示意图仅在承载关键信息时原样保留，太长无法内嵌只标注位置。把总结版写到 {aiPath}（不要覆盖原文）。速记板为空就停下并说明，不要写空文件。',
+        'scratch.scope.session': '本会话',
+        'scratch.scope.workspace': '整个工作区',
+        'scratch.scope.hint.session': '只有当前这个会话窗口能看到并注入这一份。',
+        'scratch.scope.hint.workspace': '这个工作区里每个窗口共用这一份。',
+        'scratch.ws.title': '整个工作区',
+        'scratch.ws.self': '工作区速记（你自己写的）',
+        'scratch.ws.session': '本会话',
+        'scratch.ws.session.hint': '当前窗口的速记，作为汇总显示在这里。切到上方「本会话」即可编辑。',
+        'scratch.ws.session.empty': '本会话速记是空的。',
+        'scratch.ws.edit': '查看 / 编辑',
+        'scratch.ws.hide': '收起',
+        'scratch.ai.view': 'AI 整理版',
+        'scratch.ai.raw': '原文',
+        'scratch.ai.showRaw': '展开原文',
+        'scratch.ai.hideRaw': '收起原文',
+        'scratch.ai.clear': '移除 AI 整理版',
+        'scratch.ai.cleared': '已移除 AI 整理版，回到原文',
+        'scratch.ai.emptyHint': '还没有 AI 整理版。点「AI 整理」后，整理结果会出现在这里；原文折叠在下方，随时可展开。',
         'sel.quote': '引用文本',
         'sel.scratch': '写入速记',
         'sel.scratch.done': '已写入速记板',
@@ -192,7 +273,14 @@ window.__ModuleLoader__.load({
         'delete': '删除',
         'restore': '恢复',
         'purge': '彻底删除',
+        'purge.confirm': '此操作无法撤销。确定永久删除这一项吗？',
         'recycle.empty': '回收站是空的。',
+        'recycle.system': '系统回收站',
+        'recycle.gone': '已不在回收站中（被清空了），无法恢复。',
+        'recycle.note': '文件放在 Windows 系统回收站里，在 Windows 清空前仍占用磁盘空间（30 天自动清空）。',
+        'recycle.size': '回收站占用',
+        'purge.system': '需要在 Windows 回收站里清空才能释放空间。',
+        'delete.done': '已删除 —— 已移入 Windows 系统回收站。',
         'deleted': '删除于',
         'err': '错误',
         'type': '类型',
@@ -360,8 +448,29 @@ window.__ModuleLoader__.load({
       const [folders, setFolders] = useState(true);
       const [openDirs, setOpenDirs] = useState({});
       const [recycle, setRecycle] = useState([]);
+      // Extra facts the host returns about the Windows Recycle Bin: how much
+      // space the bin currently holds, and the warning that those bytes stay
+      // on the disk until Windows empties it.
+      const [binInfo, setBinInfo] = useState({ systemBin: null, note: null });
       const [scratch, setScratch] = useState('');
       const [scratchSaved, setScratchSaved] = useState(false);
+      const [scratchBusy, setScratchBusy] = useState(false);
+      // Scratchpad scope: 'session' = this window only, 'workspace' = shared.
+      // Default to the session pad — that is what a quick note in this window
+      // should be. Switching views never mixes the two pads.
+      const [scratchScopeState, setScratchScopeState] = useState('session');
+      // Backups list for the scratchpad, shown behind the "History" toggle.
+      const [scratchBackups, setScratchBackups] = useState([]);
+      const [scratchView, setScratchView] = useState('edit');
+      // AI-organized version and the raw-text fold inside the scratchpad view.
+      const [scratchAi, setScratchAi] = useState('');
+      const [scratchShowRaw, setScratchShowRaw] = useState(false);
+      // Plugin-internal AI pass / whole-workspace two-block view state.
+      const [scratchAiBusy, setScratchAiBusy] = useState(false);
+      const [wsSelf, setWsSelf] = useState(null); // {text, aiText} of the shared pad
+      const [wsSession, setWsSession] = useState(null); // {text, aiText} of THIS window
+      const [wsSessionOpen, setWsSessionOpen] = useState(false);
+      const [wsSelfOpen, setWsSelfOpen] = useState(false);
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
       const [toast, setToast] = useState('');
@@ -380,7 +489,10 @@ window.__ModuleLoader__.load({
 
       const loadRecycle = useCallback(async () => {
         const r = await api('recycle', { sessionId }).catch((e) => ({ ok: false, error: String(e) }));
-        if (r.ok) setRecycle(r.items || []);
+        if (r.ok) {
+          setRecycle(r.items || []);
+          setBinInfo({ systemBin: r.systemBin || null, note: r.note || null });
+        }
       }, [sessionId]);
 
       useEffect(() => { load(); }, [load]);
@@ -388,30 +500,202 @@ window.__ModuleLoader__.load({
       // Scratchpad: load once on mount; autosave on change (debounced).
       useEffect(() => {
         let alive = true;
-        api('scratchGet', { sessionId }).then((r) => { if (alive && r.ok) setScratch(r.text || ''); });
+        // Changing scope is flushed in switchScratchScope before the state
+        // flips; here we only cancel any timer so nothing writes cross-pad.
+        api('scratchGet', { sessionId, scope: scratchScopeState }).then((r) => {
+          if (alive && r.ok) {
+            setScratch(r.text || '');
+            setScratchAi(r.aiText || '');
+            setScratchSaved(true);
+            setScratchShowRaw(false);
+            setScratchView('edit');
+            if (scratchScopeState === 'workspace') {
+              // The workspace view is two blocks: the shared pad (editable,
+              // this state) plus this window's pad as a reference block.
+              setWsSelf({ text: r.text || '', aiText: r.aiText || '' });
+              api('scratchWorkspaceGet', { sessionId }).then((w) => {
+                if (alive && w.ok) setWsSession(w.session || null);
+              }).catch(() => null);
+            }
+          }
+        });
         return () => { alive = false; };
-      }, [sessionId]);
+      }, [sessionId, scratchScopeState]);
       const scratchTimer = React.useRef(null);
+      // Switch pad scope: flush the pending autosave of the pad being left
+      // first, so a half-typed note lands in the pad it was typed in.
+      const switchScratchScope = (next) => {
+        if (next === scratchScopeState) return;
+        clearTimeout(scratchTimer.current);
+        if (!scratchSaved) {
+          api('scratchSet', { sessionId, scope: scratchScopeState, text: scratch }).catch(() => null);
+        }
+        setScratchScopeState(next);
+      };
       const changeScratch = (value) => {
+        // A fresh note (pad empty -> typed) gets a write-time separator on
+        // its own line as the entry header; continued typing into an
+        // existing entry — including an edit that clears then retypes —
+        // never re-stamps. Only the empty->non-empty transition stamps,
+        // and the stamp rides along in the same autosave.
+        if (value && !scratch.trim()) {
+          const stamped = stampStr() + '\n' + value;
+          setScratch(stamped);
+          setScratchSaved(false);
+          clearTimeout(scratchTimer.current);
+          scratchTimer.current = setTimeout(() => {
+            api('scratchSet', { sessionId, scope: scratchScopeState, text: stamped }).then((r) => { if (r.ok) setScratchSaved(true); });
+          }, 500);
+          return;
+        }
         setScratch(value);
         setScratchSaved(false);
         clearTimeout(scratchTimer.current);
         scratchTimer.current = setTimeout(() => {
-          api('scratchSet', { sessionId, text: value }).then((r) => { if (r.ok) setScratchSaved(true); });
+          api('scratchSet', { sessionId, scope: scratchScopeState, text: value }).then((r) => { if (r.ok) setScratchSaved(true); });
         }, 500);
       };
       const injectScratch = () => {
-        if (!scratch.trim()) { setToast(t('scratch.empty')); setTimeout(() => setToast(''), 4000); return; }
-        const ok = typeof injectText === 'function' ? injectText(scratch) : false;
+        // Prefer the AI-organized version when one exists: that is the cleaned,
+        // categorized text the user wants in chat. Fall back to the raw pad.
+        const text = (scratchAi && scratchAi.trim()) ? scratchAi : scratch;
+        if (!text.trim()) { setToast(t('scratch.empty')); setTimeout(() => setToast(''), 4000); return; }
+        const ok = typeof injectText === 'function' ? injectText(text) : false;
         setToast(t(ok ? 'scratch.injected' : 'scratch.inject.fail'));
         setTimeout(() => setToast(''), 4000);
       };
       const clearScratch = () => {
         if (!window.confirm(t('scratch.clear') + '?')) return;
         setScratch('');
-        api('scratchSet', { sessionId, text: '' }).then((r) => {
+        // The AI copy was derived from this raw text; clearing the raw pad
+        // must drop it too, or injection would resurrect the old content.
+        setScratchAi('');
+        setScratchShowRaw(false);
+        api('scratchAiClear', { sessionId, scope: scratchScopeState }).catch(() => null);
+        api('scratchSet', { sessionId, scope: scratchScopeState, text: '' }).then((r) => {
           if (r.ok) { setToast(t('scratch.cleared')); setTimeout(() => setToast(''), 4000); }
         });
+      };
+      // Tidy the scratchpad: group fragments under headings, drop exact
+      // duplicates, keep tables/diagrams verbatim. The host saves a backup of
+      // the previous text before rewriting, so this is always reversible.
+      const organizeScratch = async () => {
+        if (!scratch.trim()) { setToast(t('scratch.organize.fail')); setTimeout(() => setToast(''), 4000); return; }
+        clearTimeout(scratchTimer.current); // do not race the autosave
+        setScratchBusy(true);
+        const r = await api('scratchOrganize', { sessionId, scope: scratchScopeState, untitled: t('scratch.untitled') })
+          .catch((e) => ({ ok: false, error: String(e) }));
+        setScratchBusy(false);
+        if (!r.ok) { setToast(t('scratch.organize.fail')); setTimeout(() => setToast(''), 4000); return; }
+        setScratch(r.text || '');
+        setScratchSaved(true);
+        // The local pass rewrote the raw pad — any AI copy derived from the
+        // old raw text is now stale and must not be injected.
+        setScratchAi('');
+        setScratchShowRaw(false);
+        api('scratchAiClear', { sessionId, scope: scratchScopeState }).catch(() => null);
+        const s = r.stats || {};
+        setToast(t('scratch.organized.stats').replace('{s}', s.sections || 0)
+          .replace('{i}', s.items || 0).replace('{d}', s.dropped || 0));
+        setTimeout(() => setToast(''), 5000);
+      };
+      const loadScratchBackups = async () => {
+        const r = await api('scratchBackups', { sessionId, scope: scratchScopeState }).catch(() => ({ ok: false }));
+        if (r.ok) setScratchBackups(r.items || []);
+      };
+      const restoreScratch = async (name) => {
+        if (!window.confirm(t('scratch.restore') + ': ' + name + '?')) return;
+        const r = await api('scratchRestore', { sessionId, scope: scratchScopeState, name }).catch((e) => ({ ok: false, error: String(e) }));
+        if (r.ok) {
+          setScratch(r.text || '');
+          setScratchSaved(true);
+          // Restored raw text is unrelated to the current AI version — drop
+          // it so injection cannot resurrect stale content.
+          setScratchAi('');
+          setScratchShowRaw(false);
+          api('scratchAiClear', { sessionId, scope: scratchScopeState }).catch(() => null);
+          setToast(t('scratch.restored'));
+          setTimeout(() => setToast(''), 4000);
+          await loadScratchBackups();
+        } else setError(r.error);
+      };
+      // Remove the AI-organized version, falling back to the raw pad. The raw
+      // text on disk is untouched; this only drops the AI copy.
+      const clearAiScratch = async () => {
+        if (!window.confirm(t('scratch.ai.clear') + '?')) return;
+        const r = await api('scratchAiClear', { sessionId, scope: scratchScopeState }).catch((e) => ({ ok: false, error: String(e) }));
+        if (r.ok) {
+          setScratchAi('');
+          setScratchShowRaw(false);
+          setToast(t('scratch.ai.cleared'));
+          setTimeout(() => setToast(''), 4000);
+        } else setError(r.error);
+      };
+      // Reload the AI version after the agent finished organizing (the panel
+      // also picks it up the next time the scope view is opened).
+      const reloadAiScratch = async () => {
+        const r = await api('scratchAiGet', { sessionId, scope: scratchScopeState }).catch(() => ({ ok: false }));
+        if (r.ok && r.text) setScratchAi(r.text);
+      };
+      // Ask the agent to re-categorize the scratchpad semantically. The local
+      // organizer can only group by existing headings; this hands the actual
+      // "归类" judgement to the model, which reads the file, rewrites it in
+      // place, and keeps the wording. Injected as a prompt, not executed here.
+      // Superseded: the call below now runs inside the plugin (host
+      // llm.stream via scratchAiOrganize) and summarizes the pad entry by
+      // entry in the original order instead of regrouping it (see
+      // SCRATCH_AI_DEFAULT_INSTRUCTIONS in index.js).
+      const aiOrganizeScratch = async () => {
+        if (!scratch.trim()) { setToast(t('scratch.organize.fail')); setTimeout(() => setToast(''), 4000); return; }
+        if (scratchAiBusy) return;
+        // Flush the pending autosave so the host reads the latest text.
+        clearTimeout(scratchTimer.current);
+        const saved = await api('scratchSet', { sessionId, scope: scratchScopeState, text: scratch }).catch(() => null);
+        setScratchAiBusy(true);
+        try {
+          // Plugin-internal pass: the host calls this session's model via
+          // llm.stream, backs up the raw pad, and writes scratch-ai.md.
+          // No prompt is injected into the chat and nothing is executed here.
+          const r = await api('scratchAiOrganize', { sessionId, scope: scratchScopeState })
+            .catch((e) => ({ ok: false, error: String(e) }));
+          if (r && r.ok && r.text && r.text.trim()) {
+            setScratchAi(r.text);
+            setScratchShowRaw(false);
+            setScratchSaved(true);
+            setWsSelf((prev) => (prev && scratchScopeState === 'workspace'
+              ? { text: scratch, aiText: r.text } : prev));
+            setToast(t('scratch.ai.done'));
+          } else {
+            setToast(t('scratch.ai.fail'));
+          }
+        } finally {
+          setScratchAiBusy(false);
+          setTimeout(() => setToast(''), 5000);
+        }
+      };
+      // Re-read the workspace two-block snapshot (self pad + this session).
+      const loadWorkspaceBlocks = async () => {
+        const r = await api('scratchWorkspaceGet', { sessionId }).catch((e) => ({ ok: false, error: String(e) }));
+        if (r && r.ok) {
+          setWsSelf(r.self || null);
+          setWsSession(r.session || null);
+        }
+      };
+      // Save edits made in the workspace view's shared-pad block. This is the
+      // same shared pad scope 'workspace' writes to — never the session pad.
+      const saveWsSelfText = async (value) => {
+        // Same empty->non-empty stamp as the main editor (shared pad).
+        let stamped = value;
+        if (value && !(wsSelf && wsSelf.text && wsSelf.text.trim())) {
+          stamped = stampStr() + '\n' + value;
+        }
+        const r = await api('scratchSet', { sessionId, scope: 'workspace', text: stamped }).catch(() => null);
+        if (r && r.ok) {
+          setWsSelf((prev) => ({ ...(prev || { text: '', aiText: '' }), text: stamped }));
+          // Keep the main workspace editor in sync — both edit the same pad.
+          setScratch(stamped);
+          setScratchSaved(true);
+        }
       };
 
       const doOrganize = async () => {
@@ -438,19 +722,6 @@ window.__ModuleLoader__.load({
         const r = await api('claim', { sessionId, path: filePath, add, external: !!isExternal }).catch((e) => ({ ok: false, error: String(e) }));
         if (r.ok) {
           setToast(t(add ? 'claim.done' : 'unclaim'));
-          setTimeout(() => setToast(''), 4000);
-          await load();
-        } else setError(r.error);
-      };
-      // Bulk claim: register every currently listed workspace file under this
-      // session. Automatic attribution covers write/edit/present calls, but
-      // files produced before that existed (or by unusual means) need this.
-      const doClaimAll = async () => {
-        const targets = rows.filter((f) => !f.external).map((f) => f.path);
-        if (!targets.length) return;
-        const r = await api('claimAll', { sessionId, paths: targets }).catch((e) => ({ ok: false, error: String(e) }));
-        if (r.ok) {
-          setToast((r.added || 0) + ' ' + t('claimAll.done'));
           setTimeout(() => setToast(''), 4000);
           await load();
         } else setError(r.error);
@@ -486,16 +757,25 @@ window.__ModuleLoader__.load({
         setBusy(true);
         const r = await api('delete', { sessionId, path: filePath });
         setBusy(false);
-        if (r.ok) { await load(); await loadRecycle(); } else setError(r.error);
+        if (r.ok) {
+          setToast(r.system ? t('delete.done') : t('deleted'));
+          setTimeout(() => setToast(''), 4000);
+          await load(); await loadRecycle();
+        } else setError(r.error);
       };
       const doRestore = async (id) => {
         const r = await api('restore', { sessionId, id });
         if (r.ok) { await loadRecycle(); await load(); } else setError(r.error);
       };
       const doPurge = async (id) => {
+        // Purge is the ONLY action here that destroys data for good, so it
+        // asks twice: once for the item, once to state that it cannot be
+        // undone. (System-bin items never reach this button — the host
+        // refuses them because only Windows can empty its own bin.)
         if (!window.confirm(t('purge') + '?')) return;
+        if (!window.confirm(t('purge.confirm'))) return;
         const r = await api('purge', { sessionId, id });
-        if (r.ok) await loadRecycle(); else setError(r.error);
+        if (r.ok) { await loadRecycle(); } else { setError(r.error); }
       };
 
       const rows = useMemo(() => {
@@ -709,29 +989,167 @@ window.__ModuleLoader__.load({
         error ? h('div', { style: S.err }, t('err') + ': ' + error) : null,
         view === 'scratch'
           ? h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } },
-              h('div', { style: { opacity: .6, fontSize: 11, marginBottom: 8 } }, t('scratch.hint')),
-              h('textarea', {
-                style: { ...S.note, flex: 1, minHeight: 160, resize: 'none', marginTop: 0, lineHeight: 1.5 },
-                placeholder: t('scratch.ph'), value: scratch, onChange: (e) => changeScratch(e.target.value),
-              }),
-              h('div', { style: { opacity: .5, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' } }, scratchSaved ? '✓ ' + t('scratch.saved') : ''),
-              h('div', { style: { display: 'flex', gap: 6, marginTop: 8 } },
-                h('button', { style: { ...S.btn, borderColor: '#58a6ff', color: '#58a6ff' }, onClick: injectScratch }, t('scratch.inject')),
-                h('button', { style: S.btn, onClick: clearScratch }, t('scratch.clear')),
+              h('div', { style: S.chips },
+                h('button', { style: S.chip(scratchScopeState === 'session'), onClick: () => switchScratchScope('session') }, t('scratch.scope.session')),
+                h('button', { style: S.chip(scratchScopeState === 'workspace'), onClick: () => switchScratchScope('workspace') }, t('scratch.scope.workspace')),
+                h('span', { style: { opacity: .55, fontSize: 11, alignSelf: 'center' } }, t(scratchScopeState === 'session' ? 'scratch.scope.hint.session' : 'scratch.scope.hint.workspace')),
               ),
+              h('div', { style: { display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                h('button', {
+                  style: { ...S.btn, borderColor: '#3fb950', color: '#3fb950' },
+                  disabled: scratchBusy || !scratch.trim(),
+                  title: t('scratch.backup.done'),
+                  onClick: organizeScratch,
+                }, scratchBusy ? t('scratch.organizing') : t('scratch.organize')),
+                h('button', {
+                  style: { ...S.btn, borderColor: '#a371f7', color: '#a371f7' },
+                  disabled: !scratch.trim() || scratchAiBusy,
+                  title: t('scratch.ai'),
+                  onClick: aiOrganizeScratch,
+                }, scratchAiBusy ? t('scratch.ai.busy') : t('scratch.ai')),
+                h('button', { style: S.btn, title: t('scratch.ai.view'), onClick: () => { reloadAiScratch(); if (scratchScopeState === 'workspace') loadWorkspaceBlocks(); } }, t('refresh')),
+                h('button', {
+                  style: { ...S.btn, borderColor: scratchView === 'history' ? '#58a6ff' : undefined },
+                  onClick: () => {
+                    const next = scratchView === 'history' ? 'edit' : 'history';
+                    setScratchView(next);
+                    if (next === 'history') loadScratchBackups();
+                  },
+                }, scratchView === 'history' ? t('scratch.back') : t('scratch.backups')),
+                h('span', { style: { opacity: .5, fontSize: 10, marginLeft: 'auto' } }, scratchSaved ? '✓ ' + t('scratch.saved') : ''),
+              ),
+              // Whole-workspace view, two blocks: the shared pad the user wrote
+              // for the whole workspace (edited here), and THIS window's pad
+              // surfaced as a read-only reference block — the workspace view
+              // includes this session without merging pads on disk.
+              scratchScopeState === 'workspace' && scratchView === 'edit' && wsSelf
+                ? h('div', { style: { border: '1px solid var(--dsw-alias-border, #333)', borderRadius: 6, padding: '8px 10px', marginBottom: 8 } },
+                    h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 } },
+                      h('span', { style: { fontSize: 12, fontWeight: 600 } }, t('scratch.ws.title')),
+                      h('span', { style: { opacity: .6, fontSize: 11 } }, t('scratch.ws.self')),
+                    ),
+                    h('div', { style: { opacity: .6, fontSize: 11, marginBottom: 6 } }, t('scratch.scope.hint.workspace')),
+                    wsSelfOpen
+                      ? h('textarea', {
+                          style: { ...S.note, minHeight: 90, resize: 'vertical', marginTop: 0, lineHeight: 1.5 },
+                          placeholder: t('scratch.ph'), value: wsSelf.text || '',
+                          onChange: (e) => saveWsSelfText(e.target.value),
+                        })
+                      : h('div', { style: { opacity: .75, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginBottom: 4 } },
+                          (wsSelf.text && wsSelf.text.trim()) ? wsSelf.text : t('scratch.empty')),
+                    h('div', { style: { display: 'flex', gap: 6, marginBottom: 8 } },
+                      h('button', { style: S.btn, onClick: () => setWsSelfOpen(!wsSelfOpen) }, wsSelfOpen ? t('scratch.ws.hide') : t('scratch.ws.edit')),
+                    ),
+                    h('div', { style: { display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 } },
+                      h('span', { style: { fontSize: 12, fontWeight: 600 } }, t('scratch.ws.session')),
+                      h('span', { style: { opacity: .55, fontSize: 11 } }, t('scratch.ai.raw')),
+                    ),
+                    h('div', { style: { opacity: .6, fontSize: 11, marginBottom: 6 } }, t('scratch.ws.session.hint')),
+                    h('div', { style: { display: 'flex', gap: 6, marginBottom: 4 } },
+                      h('button', { style: S.btn, onClick: () => setWsSessionOpen(!wsSessionOpen) }, wsSessionOpen ? t('scratch.ws.hide') : t('scratch.ws.edit')),
+                    ),
+                    wsSessionOpen
+                      ? ((wsSession && ((wsSession.aiText && wsSession.aiText.trim()) || (wsSession.text && wsSession.text.trim())))
+                        ? h('div', null,
+                            h('div', { style: { fontSize: 11, fontWeight: 600, marginBottom: 4 } }, t('scratch.ai.view')),
+                            h('textarea', {
+                              style: { ...S.note, minHeight: 120, resize: 'none', marginTop: 0, lineHeight: 1.5 },
+                              readOnly: true,
+                              value: (wsSession.aiText && wsSession.aiText.trim()) ? wsSession.aiText : (wsSession.text || ''),
+                            }),
+                          )
+                        : h('div', { style: { opacity: .6, fontSize: 12 } }, t('scratch.ws.session.empty')))
+                      : null,
+                  )
+                : null,
+              scratchView === 'history'
+                ? (scratchBackups.length === 0
+                  ? h('div', { style: { opacity: .6, padding: 12, fontSize: 12 } }, t('scratch.backups.empty'))
+                  : h('div', { style: S.list }, scratchBackups.map((name) => h('div', { key: name, style: S.row },
+                    h('div', { style: S.rowTop },
+                      h('span', { style: { ...S.name, fontSize: 12 } }, name.replace(/\.md$/, '')),
+                      h('span', { style: S.spacer }),
+                      h('button', { style: S.btn, onClick: () => restoreScratch(name) }, t('scratch.restore')),
+                    ),
+                  ))))
+                : h(React.Fragment, null,
+                  h('div', { style: { opacity: .6, fontSize: 11, marginBottom: 8 } }, t('scratch.hint')),
+                  scratchAi && scratchAi.trim()
+                    ? h(React.Fragment, null,
+                        h('div', { style: { display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' } },
+                          h('span', { style: { fontSize: 12, fontWeight: 600 } }, t('scratch.ai.view')),
+                          h('span', { style: { opacity: .55, fontSize: 11 } }, t('scratch.ai.raw')),
+                          h('button', { style: S.btn, onClick: () => setScratchShowRaw(!scratchShowRaw) }, scratchShowRaw ? t('scratch.ai.hideRaw') : t('scratch.ai.showRaw')),
+                          h('span', { style: S.spacer }),
+                          h('button', { style: { ...S.btn, color: '#f85149', borderColor: '#f85149' }, onClick: clearAiScratch }, t('scratch.ai.clear')),
+                        ),
+                        h('textarea', {
+                          style: { ...S.note, flex: 1, minHeight: 160, resize: 'none', marginTop: 0, lineHeight: 1.5 },
+                          readOnly: true, value: scratchAi,
+                        }),
+                        scratchShowRaw
+                          ? h(React.Fragment, null,
+                              h('div', { style: { fontSize: 11, fontWeight: 600, margin: '8px 0 4px' } }, t('scratch.ai.raw')),
+                              h('textarea', {
+                                style: { ...S.note, flex: 1, minHeight: 140, resize: 'none', marginTop: 0, lineHeight: 1.5 },
+                                placeholder: t('scratch.ph'), value: scratch, onChange: (e) => changeScratch(e.target.value),
+                              }),
+                            )
+                          : null,
+                      )
+                    : h(React.Fragment, null,
+                        scratch.trim()
+                          ? h('div', { style: { opacity: .6, fontSize: 11, marginBottom: 6 } }, t('scratch.ai.emptyHint'))
+                          : null,
+                        h('textarea', {
+                          style: { ...S.note, flex: 1, minHeight: 160, resize: 'none', marginTop: 0, lineHeight: 1.5 },
+                          placeholder: t('scratch.ph'), value: scratch, onChange: (e) => changeScratch(e.target.value),
+                        }),
+                      ),
+                  h('div', { style: { display: 'flex', gap: 6, marginTop: 8 } },
+                    h('button', { style: { ...S.btn, borderColor: '#58a6ff', color: '#58a6ff' }, onClick: injectScratch }, t('scratch.inject')),
+                    h('button', { style: S.btn, onClick: clearScratch }, t('scratch.clear')),
+                  ),
+                ),
             )
           : view === 'recycle'
           ? (recycle.length === 0
             ? h('div', { style: { opacity: .6, padding: 12 } }, t('recycle.empty'))
-            : h('div', { style: S.list }, recycle.map((it) => h('div', { key: it.id, style: S.row },
-              h('div', { style: S.rowTop },
-                h('span', { style: S.name }, it.path),
-                h('span', { style: S.spacer }),
-                h('button', { style: S.btn, onClick: () => doRestore(it.id) }, t('restore')),
-                h('button', { style: S.btn, onClick: () => doPurge(it.id) }, t('purge')),
-              ),
-              h('div', { style: S.path }, t('deleted') + ' ' + new Date(it.deletedAt).toLocaleString()),
-            )))
+            : h(React.Fragment, null,
+              // The bin's real size on disk, plus the warning that those bytes
+              // stay put until Windows empties it.
+              binInfo.systemBin && binInfo.systemBin.bytes > 0
+                ? h('div', { style: { opacity: .7, fontSize: 11, marginBottom: 8 } },
+                    t('recycle.size') + ': ' + fmtBytes(binInfo.systemBin.bytes)
+                    + ' (' + binInfo.systemBin.files + ')')
+                : null,
+              binInfo.note
+                ? h('div', { style: { opacity: .7, fontSize: 11, marginBottom: 8 } }, binInfo.note)
+                : null,
+              h('div', { style: S.list }, recycle.map((it) => h('div', { key: it.id, style: S.row },
+                h('div', { style: S.rowTop },
+                  h('span', { style: S.name }, it.path),
+                  h('span', { style: S.spacer }),
+                  // A system-bin item that Windows already emptied cannot be
+                  // restored, and only Windows may delete it — so the row
+                  // offers no action that would silently fail.
+                  it.system
+                    ? (it.present === false
+                        ? h('span', { style: { opacity: .6, fontSize: 11 } }, t('recycle.gone'))
+                        : h('span', { style: { opacity: .6, fontSize: 11 } }, t('purge.system')))
+                    : null,
+                  it.present === false
+                    ? null
+                    : h('button', { style: S.btn, onClick: () => doRestore(it.id) }, t('restore')),
+                  it.system || it.present === false
+                    ? null
+                    : h('button', { style: S.btn, onClick: () => doPurge(it.id) }, t('purge')),
+                ),
+                h('div', { style: S.path },
+                  t('deleted') + ' ' + new Date(it.deletedAt).toLocaleString()
+                  + (it.system ? ' · ' + t('recycle.system') : '')),
+              ))),
+            )
           )
           : h(React.Fragment, null,
             h('div', { style: S.chips },
@@ -754,15 +1172,6 @@ window.__ModuleLoader__.load({
               }, folders ? t('folders.on') : t('folders.off')),
             ),
             filter === 'readable' ? h('div', { style: { opacity: .55, fontSize: 11, marginBottom: 8 } }, t('hidden.hint')) : null,
-            // Bulk claim lives in the workspace view: that is where unowned
-            // files are visible, so "claim everything I can see" is unambiguous.
-            scope === 'workspace' && filter !== 'archived' ? h('div', { style: { ...S.chips, marginBottom: 6 } },
-              h('button', {
-                style: { ...S.btn, fontSize: 11 },
-                title: t('claimAll.hint'),
-                onClick: doClaimAll,
-              }, t('claimAll')),
-            ) : null,
             h('div', { style: { ...S.chips, marginBottom: 6 } },
               h('span', { style: { opacity: .6, fontSize: 11, alignSelf: 'center', marginRight: 2 } }, t('category') + ':'),
               ['any', ...CATEGORIES].map((c) => h('button', {
@@ -955,7 +1364,7 @@ window.__ModuleLoader__.load({
       const toScratch = async () => {
         const text = readText();
         if (text === null) { dismiss(); return; }
-        await api('scratchAppend', { sessionId: activeSessionId, text }).catch(() => null);
+        await api('scratchAppend', { sessionId: activeSessionId, scope: 'session', text }).catch(() => null);
         clearSelection(); dismiss();
       };
       return h('div', { style: { display: 'flex', gap: 4, whiteSpace: 'nowrap' } },

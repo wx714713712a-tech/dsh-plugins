@@ -11,7 +11,8 @@
     "./client": {
       "default": "./lib/client.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "dsh": {
     "client": {
@@ -26,6 +27,7 @@
     "models",
     "cordis.patch.yml",
     "assets",
+    "locale",
     "docs",
     "README.md",
     "README.zh.md",

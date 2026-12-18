@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "客户资料读取桥接",
+    "description": "把 DSH 接到本机 7789 客户资料独立版的只读 MCP（http://127.0.0.1:7789/mcp），工具：crm_list_customers、crm_get_customer、crm_list_recipients。需要 7789 进程在运行；全部只读，不写数据、不发邮件。",
+    "detail": "docs/DETAIL.md"
+  }
+}

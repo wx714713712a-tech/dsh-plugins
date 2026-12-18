@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "聊天记录检索",
+    "description": "Search the original text of past DSH chats by keyword, fuzzy match or meaning, and bring earlier context back automatically when a related topic comes up."
+  }
+}

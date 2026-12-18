@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "邮件群发工具接口",
+    "description": "通过 MCP 连接独立运行的邮件群发 daemon，向模型开放 18 个工具：宏素材库、收件名单、多账号调度、发送前垃圾词自检、退信回收。",
+    "detail": "docs/DETAIL.md"
+  }
+}

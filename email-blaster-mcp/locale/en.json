@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "邮件群发工具接口",
+    "description": "Connects the standalone email-blaster daemon over MCP, exposing 18 bulk-email tools: macro library, recipient lists, multi-account scheduling, spam self-check, and bounce recycling.",
+    "detail": "docs/DETAIL.md"
+  }
+}

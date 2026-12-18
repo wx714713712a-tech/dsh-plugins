@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "客户资料读取桥接",
+    "description": "Connects DSH to the local read-only customer MCP at http://127.0.0.1:7789/mcp (tools: crm_list_customers, crm_get_customer, crm_list_recipients). Requires the standalone CRM server on port 7789.",
+    "detail": "docs/DETAIL.md"
+  }
+}

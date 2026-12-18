@@ -1,0 +1,26 @@
+{
+  "name": "@local/email-blaster-mcp",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Carrier bundle: mounts the ETLHYD mail daemon (http://127.0.0.1:7788/mcp) into DeepSeek Harness through the official MCP client bridge, so the mail toolbox is usable from the web UI independent of the sidebar plugin.",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "README.md",
+    "locale",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

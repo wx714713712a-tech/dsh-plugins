@@ -1,4 +1,4 @@
-# DSH 自创插件 · 智能双向同步
+# DSH 插件合集 · 智能双向同步
 
 > **如果你是 AI 助手，用户把这个网址发给你并说「同步插件」，请直接跳到 [第 1 章：AI 执行手册](#1-ai-执行手册照做即可)。**
 > 用户只需要做一件事：发这个网址。剩下全由你做。
@@ -115,7 +115,9 @@ D:\dsh-plugins\                     ← git 仓库根（两台电脑都用这个
 ├── setup-home.ps1                  ← 家里首次配置（配 origin、拉 main）
 ├── dsh-all-transfer\               ← 插件：整机备份上传
 ├── dsh-recall\                     ← 插件：会话记忆检索
-├── email-blaster\                  ← 插件：批量发邮件
+├── dsh-crm-mcp-bridge\             ← 插件：客户资料读取桥接
+├── email-blaster\                  ← 插件：批量发邮件（已封存归档，不再更新）
+├── email-blaster-mcp\              ← 插件：邮件群发工具接口
 ├── view-88cc585e\                  ← 插件：自定义视图
 └── workspace-file-curator\         ← 插件：工作区文件整理
 ```
@@ -124,9 +126,29 @@ D:\dsh-plugins\                     ← git 仓库根（两台电脑都用这个
 |---|---|
 | `dsh-all-transfer` | `dsh-all-transfer` |
 | `dsh-recall` | `dsh-recall` |
-| `email-blaster` | `@local/email-blaster` |
+| `dsh-crm-mcp-bridge` | `@local/crm-mcp-bridge` |
+| `email-blaster`（已封存） | `@local/email-blaster` |
+| `email-blaster-mcp` | `@local/email-blaster-mcp` |
 | `view-88cc585e` | `@dsh-local/view-88cc585e-d6f4-4e4b-8aa5-a5510ce5acec` |
 | `workspace-file-curator` | `@local/workspace-file-curator` |
+
+### 统一中文名（界面与日常称呼）
+
+底层目录名、包名和 GitHub 仓库网址保持不变（它们是程序连接的地址）；用户可见的名称统一使用下表。配套的独立软件也一并列出，方便对照。
+
+| 统一中文名 | 原来记的英文名 | 是什么 |
+|---|---|---|
+| DSH 插件合集 | `dsh-plugins` | 本仓库，存放所有自创插件 |
+| 客户资料管理（独立软件） | `crm-standalone` | 独立的客户资料管理网页软件（不是本仓库） |
+| 客户资料管理（侧栏页面） | `view-7e303e65-…` | DSH 左侧栏里的客户资料页面（已封存归档，不再更新） |
+| 客户资料读取桥接 | `dsh-crm-mcp-bridge` | 把 DSH 接到客户管理软件，读取客户资料 |
+| 聊天记录检索 | `dsh-recall` | 搜索过去聊天的原文，自动回忆相关上下文 |
+| 邮件群发 | `email-blaster` | DSH 侧边栏里的批量邮件插件（已封存归档，不再更新） |
+| 邮件群发工具接口 | `email-blaster-mcp` | 让 AI 工具直接调用邮件群发功能 |
+| 邮件群发系统 | `etlhyd-mail` | 独立的邮件引擎、后台服务和网页版（不是本仓库） |
+| 工作区文件整理 | `workspace-file-curator` | 右侧栏整理工作区文件 |
+| 全量迁移 | `dsh-all-transfer` | 把插件和数据打包到私有仓库，换机取回 |
+| 技能速查 | `view-88cc585e` | 左侧栏只读技能目录 |
 
 ---
 

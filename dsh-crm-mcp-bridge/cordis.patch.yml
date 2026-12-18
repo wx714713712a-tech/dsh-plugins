@@ -1,0 +1,8 @@
+- insert:
+    - id: crm-mcp-bridge
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: crm
+        transport: streamable-http
+        url: http://127.0.0.1:7789/mcp
+        failOnStartupError: true

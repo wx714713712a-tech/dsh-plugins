@@ -1,0 +1,33 @@
+# email-blaster-mcp — carrier bundle for the ETLHYD mail daemon
+#
+# This package ships no service of its own. It only mounts one loader row that
+# points the in-box MCP client bridge (@deepseek-ai/dsh-mcp-client, shipped
+# inside DSH itself) at the user's local mail daemon:
+#
+#   D:\etlhyd-mail\packages\daemon  →  http://127.0.0.1:7788/mcp   (stateless)
+#
+# Start the daemon first (pnpm --filter @etlhyd/mail-daemon start, or the
+# bundled win-start.cmd). If it is not running, DSH still boots: the row logs a
+# warning (failOnStartupError: false) and the tools simply stay unavailable
+# until the daemon is up and the plugin is reloaded.
+#
+# Every tool shows up in the session as mcp__emailblaster__<ToolName>
+# (18 tools: accounts, blacklist, recipients, campaign, send, stats, ...).
+#
+- insert:
+    - id: email-blaster-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        # Tool namespace: mcp__emailblaster__*
+        serverName: emailblaster
+        transport: streamable-http
+        url: http://127.0.0.1:7788/mcp
+        # Sending a campaign/batch can legitimately take a while.
+        toolCallTimeoutMs: 120000
+        # A stopped daemon must never take the profile down.
+        failOnStartupError: false
+        reconnect:
+          enabled: true
+          initialDelayMs: 500
+          maxDelayMs: 30000
+          maxAttempts: 10
